@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Braço do Violão</title>
+<meta name="claude:search" content="Editor de diagramas do braço do violão. Toque nas casas para colocar notas, números ou textos, anote observações e gere uma imagem de cada diagrama.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:#faf7f2;--card:#fff;--tx:#222;--ln:#555;--ac:#8a4b12}
+@media(prefers-color-scheme:dark){:root{--bg:#171513;--card:#23201d;--tx:#eee;--ln:#999;--ac:#e0a060}}
+*{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--tx);font:16px system-ui,sans-serif}
+h1{font-size:20px;margin:0 0 10px}button,input,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:8px 10px}
+button.p{background:var(--ac);color:var(--bg);border-color:var(--ac)}
+section{background:var(--card);border-radius:12px;padding:10px;margin-bottom:14px}
+section input,textarea{width:100%;background:transparent}
+.sc{overflow-x:auto;margin:8px 0}table{border-collapse:collapse;table-layout:fixed}
+th:first-child{width:20px}
+th{font-size:12px;font-weight:600;padding:2px;width:44px}
+td{width:44px;height:38px;border:0;border-left:1px solid var(--ln);border-right:2px solid var(--ln);background:linear-gradient(var(--tx),var(--tx)) center/100% 2px no-repeat;text-align:center;padding:0;position:relative;cursor:pointer}
+td.n{border-right:5px solid var(--tx)}
+td span{display:inline-block;min-width:30px;height:30px;line-height:30px;border-radius:15px;padding:0 4px;color:#fff;font-size:13px;font-weight:700;position:relative;overflow:hidden;max-width:42px;vertical-align:middle}
+td.m:after{content:"";position:absolute;width:10px;height:10px;border-radius:5px;border:2px solid var(--ln);left:50%;bottom:-8px;transform:translateX(-50%);background:var(--card);z-index:1}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+dialog{background:var(--card);color:var(--tx);border:1px solid var(--ln);border-radius:14px;width:min(360px,94vw)}
+dialog input{width:100%}.k button{min-width:46px}.c button{width:36px;height:36px;border-radius:18px}.c button.s{outline:3px solid var(--tx)}
+img{max-width:100%;background:#fff}
+td.n{border-left:0}
+h1{display:flex;gap:6px;align-items:center}#nome{flex:1;min-width:0;background:transparent;border:0;border-bottom:1px dashed var(--ln);border-radius:0;font-weight:700;padding:2px}
+.dim{display:flex;flex-wrap:wrap;gap:8px;font-size:13px;margin-top:8px}.dim label{flex:1;min-width:90px}section .dim input{padding:4px 6px}
+</style></head><body>
+<h1>🎸 <input id="nome" maxlength="40" aria-label="Nome do app (toque para editar)">✏️</h1>
+<div id="list"></div>
+<div class="row"><button class="p" id="add">+ Novo diagrama</button><button id="bk">Backup</button></div>
+
+<dialog id="ed"><b id="edt"></b>
+<div class="row k" id="keys"></div>
+<div class="row"><input id="val" maxlength="6" placeholder="Nota, número ou texto curto" aria-label="Marcação"></div>
+<div class="row c" id="cores"></div>
+<div class="row"><button class="p" id="ok">Salvar</button><button id="del">Apagar</button><button id="x">Cancelar</button></div></dialog>
+
+<dialog id="dl"><div id="dlb"></div><div class="row"><button id="dlx">Fechar</button></div></dialog>
+
+<script>
+const KEY='bracoViolao1',CASAS=18,CORDAS=['e','B','G','D','A','E'],CORES=['#8a4b12','#c62828','#1565c0','#2e7d32','#6a1b9a','#333333'];
+const MARK=[3,5,7,9,12,15,17,19,21,24],$=i=>document.getElementById(i);
+const lim=(v,a,b,p)=>Math.min(b,Math.max(a,Math.round(+v)||p)),casas=d=>lim(d.q,1,24,CASAS),larg=d=>lim(d.w,32,90,44),alt=d=>lim(d.h,30,70,38);
+const novo=()=>({t:'',o:'',n:{}});
+const valido=d=>Array.isArray(d)&&d.every(x=>x&&typeof x.n==='object');
+let data,cur,cor=CORES[0];
+try{data=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!valido(data)||!data.length)data=[novo()];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};
+function el(tag,props,...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+function render(){
+ const pos=[...document.querySelectorAll('.sc')].map(s=>s.scrollLeft);
+ $('list').replaceChildren(...data.map((d,i)=>{
+  const tb=el('table',{},el('tr',{},el('th'),...Array.from({length:casas(d)+1},(_,f)=>el('th',{textContent:f||'solta'}))));
+  CORDAS.forEach((c,s)=>{const tr=el('tr',{},el('th',{textContent:c}));
+   for(let f=0;f<=casas(d);f++){const k=s+'-'+f,m=d.n[k],td=el('td',{className:f?'':'n'});
+    // marcas do braço: entre as cordas do meio (casa 12 dupla)
+    if((f>0&&f%12===0&&(s===1||s===3))||(f%12!==0&&MARK.includes(f)&&s===2))td.className='m';
+    if(m){const sp=el('span',{textContent:m.v});sp.style.background=m.c;td.append(sp)}
+    td.onclick=()=>abrir(i,k,c,f);tr.append(td)}
+   tb.append(tr)});
+  tb.style.width=(20+(casas(d)+1)*larg(d))+'px';
+  tb.querySelectorAll('th:not(:first-child),td').forEach(x=>x.style.width=larg(d)+'px');tb.querySelectorAll('td').forEach(x=>x.style.height=alt(d)+'px');
+  const campo=(rot,key,a,b,val)=>{const inp=el('input',{type:'number',min:a,max:b,value:val,inputMode:'numeric'});inp.onchange=()=>{d[key]=lim(inp.value,a,b,val);save();render()};return el('label',{},rot,inp)};
+  const dim=el('div',{className:'dim'},campo('Casas (1–24)','q',1,24,casas(d)),campo('Largura (32–90)','w',32,90,larg(d)),campo('Altura (30–70)','h',30,70,alt(d)));
+  const t=el('input',{value:d.t,placeholder:'Título (ex.: Dó maior)'});t.oninput=()=>{d.t=t.value;save()};
+  const o=el('textarea',{value:d.o,rows:3,placeholder:'Observações'});o.oninput=()=>{d.o=o.value;save()};
+  const dup=el('button',{textContent:'Duplicar',onclick:()=>{data.splice(i+1,0,JSON.parse(JSON.stringify(d)));save();render()}});
+  const img=el('button',{textContent:'Gerar imagem',onclick:()=>imagem(d)});
+  const rm=el('button',{textContent:'Excluir'});
+  rm.onclick=()=>{if(rm.dataset.ok){data.splice(i,1);if(!data.length)data=[novo()];save();render()}else{rm.dataset.ok=1;rm.textContent='Toque de novo para excluir'}};
+  return el('section',{},t,dim,el('div',{className:'sc'},tb),o,el('div',{className:'row'},dup,img,rm))}));
+ document.querySelectorAll('.sc').forEach((s,i)=>s.scrollLeft=pos[i]||0);
+}
+function pintar(){[...$('cores').children].forEach((b,i)=>b.className=CORES[i]===cor?'s':'')}
+function abrir(i,k,c,f){cur={i,k};const m=data[i].n[k];$('edt').textContent='Corda '+c+' · '+(f?'casa '+f:'solta');$('val').value=m?m.v:'';cor=m?m.c:cor;pintar();$('ed').showModal()}
+['C','C#','D','D#','E','F','F#','G','G#','A','A#','B','1','2','3','4','X','○'].forEach(v=>$('keys').append(el('button',{textContent:v,onclick:()=>$('val').value=v})));
+CORES.forEach(c=>{const b=el('button',{onclick:()=>{cor=c;pintar()}});b.style.background=c;b.setAttribute('aria-label','Cor '+c);$('cores').append(b)});
+$('ok').onclick=()=>{const v=$('val').value.trim(),n=data[cur.i].n;if(v)n[cur.k]={v,c:cor};else delete n[cur.k];save();$('ed').close();render()};
+$('del').onclick=()=>{delete data[cur.i].n[cur.k];save();$('ed').close();render()};
+$('x').onclick=()=>$('ed').close();$('dlx').onclick=()=>$('dl').close();
+$('add').onclick=()=>{data.push(novo());save();render()};
+function imagem(d){
+ const N=casas(d),W=Math.round(larg(d)*1.36),H=Math.max(44,Math.round(alt(d)*1.16)),L=40,cv=el('canvas'),g=cv.getContext('2d');cv.width=Math.max(480,L+W*(N+1)+20);
+ g.font='18px sans-serif';const lin=[];
+ d.o.split('\n').forEach(p=>{let a='';for(const ch of p){if(g.measureText(a+ch).width>cv.width-40){lin.push(a);a=''}a+=ch}lin.push(a)});
+ cv.height=80+H*6+30+lin.length*24;
+ g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.textAlign='center';g.textBaseline='middle';
+ g.fillStyle='#000';g.font='bold 24px sans-serif';g.fillText(d.t||$('nome').value||'Braço do violão',cv.width/2,24);
+ g.font='16px sans-serif';for(let f=0;f<=N;f++)g.fillText(f||'solta',L+W*f+W/2,62);
+ CORDAS.forEach((c,s)=>{const y=80+H*s;g.fillStyle='#000';g.font='16px sans-serif';g.fillText(c,L/2,y+H/2);
+  for(let f=0;f<=N;f++){const x=L+W*f,m=d.n[s+'-'+f];g.strokeStyle='#888';g.lineWidth=1;g.beginPath();g.moveTo(x+W,80+H/2);if(!s)g.lineTo(x+W,80+H*5.5);g.stroke();g.fillStyle='#000';g.fillRect(x,y+H/2-1,W,2);
+   if(m){g.fillStyle=m.c;g.beginPath();g.arc(x+W/2,y+H/2,19,0,7);g.fill();g.fillStyle='#fff';g.font='bold 15px sans-serif';g.fillText(m.v,x+W/2,y+H/2,W-6)}}});
+ g.fillStyle='#000';g.fillRect(L+W-2,80+H/2,5,H*5);
+ g.strokeStyle='#000';MARK.filter(f=>f<=N).forEach(f=>(f%12===0?[2,4]:[3]).forEach(s=>{g.beginPath();g.arc(L+W*f+W/2,80+H*s,6,0,7);g.fillStyle='#fff';g.fill();g.stroke()}));
+ g.fillStyle='#000';g.font='18px sans-serif';g.textAlign='left';lin.forEach((t,i)=>g.fillText(t,20,80+H*6+28+i*24));
+ const url=cv.toDataURL(),box=[el('p',{textContent:'Toque e segure a imagem para salvar.'}),el('img',{src:url,alt:'Diagrama'})];
+ if(window.top===window)box.push(el('a',{href:url,download:'braco-violao.png',textContent:'Baixar imagem'}));
+ $('dlb').replaceChildren(...box);$('dl').showModal()}
+$('bk').onclick=()=>{
+ const ta=el('textarea',{rows:6,value:JSON.stringify(data)}),msg=el('p',{textContent:'Copie o texto para guardar. Para restaurar, cole um backup aqui e toque em Restaurar.'});
+ const cp=el('button',{textContent:'Copiar',onclick:()=>{ta.select();navigator.clipboard?.writeText(ta.value).then(()=>msg.textContent='Copiado.').catch(()=>msg.textContent='Selecione e copie manualmente.')}});
+ const rs=el('button',{textContent:'Restaurar',onclick:()=>{try{const v=JSON.parse(ta.value);if(!valido(v)||!v.length)throw 0;data=v.map(x=>({...novo(),...x}));save();render();$('dl').close()}catch(e){msg.textContent='Backup inválido.'}}});
+ $('dlb').replaceChildren(msg,ta,el('div',{className:'row'},cp,rs));$('dl').showModal()};
+let nome='Braço do Violão';try{nome=localStorage.getItem(KEY+'nome')||nome}catch(e){}
+$('nome').value=document.title=nome;
+$('nome').oninput=()=>{const v=$('nome').value;document.title=v||'Braço do Violão';try{localStorage.setItem(KEY+'nome',v)}catch(e){}};
+render();
+</script></body></html>
